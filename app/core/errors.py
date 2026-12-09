@@ -13,13 +13,11 @@ class DoesNotExistError(Exception):
 
 
 @dataclass
-class ExistsError(Exception):
-    entity: str
-    field: str
-    value: str
+class InvalidFilterError(Exception):
+    message: str
 
     def __str__(self) -> str:
-        return f"{self.entity} with {self.field} '{self.value}' already exists"
+        return self.message
 
 
 @dataclass
@@ -29,14 +27,6 @@ class GitHubApiError(Exception):
 
     def __str__(self) -> str:
         return f"GitHub API error {self.status_code}: {self.message}"
-
-
-@dataclass
-class RateLimitExceededError(Exception):
-    retry_after: float
-
-    def __str__(self) -> str:
-        return f"Rate limit exceeded; retry after {self.retry_after}s"
 
 
 @dataclass

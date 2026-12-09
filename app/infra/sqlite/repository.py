@@ -9,6 +9,7 @@ from sqlalchemy import Boolean, DateTime, String, asc, cast, desc, func, inspect
 from sqlalchemy.orm import Session
 from sqlalchemy.types import TypeDecorator
 
+from app.core.errors import InvalidFilterError
 from app.infra.sqlite import Base
 
 ModelT = TypeVar("ModelT", bound=Base)
@@ -37,11 +38,11 @@ def _parse_iso_datetime(value: Any) -> datetime:
     if isinstance(value, datetime):
         return value
     if not isinstance(value, str) or not value.strip():
-        raise ValueError(f"Invalid datetime value: {value!r}")
+        raise InvalidFilterError(f"Invalid datetime value: {value!r}")
     try:
         parsed = datetime.fromisoformat(value.strip())
     except ValueError as exc:
-        raise ValueError(f"Invalid datetime value: {value!r}") from exc
+        raise InvalidFilterError(f"Invalid datetime value: {value!r}") from exc
     if parsed.tzinfo is None:
         return parsed.replace(tzinfo=UTC)
     return parsed.astimezone(UTC)
@@ -53,7 +54,7 @@ def _coerce_datetime_value(op: str, value: Any) -> Any:
     if op == "between":
         parts = value.split(",") if isinstance(value, str) else list(value)
         if len(parts) != 2:
-            raise ValueError(f"Invalid datetime range value: {value!r}")
+            raise InvalidFilterError(f"Invalid datetime range value: {value!r}")
         return [
             _parse_iso_datetime(part)
             if isinstance(part, datetime) or (isinstance(part, str) and part.strip())
@@ -90,7 +91,7 @@ class BaseSqliteRepository(Generic[ModelT, EntityT]):  # noqa: UP046
         if "." not in field:
             mapper = inspect(self.model)
             if field not in {c.key for c in mapper.columns}:
-                raise ValueError(f"Unknown filter field: '{field}'")
+                raise InvalidFilterError(f"Unknown filter field: '{field}'")
             return getattr(self.model, field), []
 
         current_model = self.model
@@ -102,14 +103,16 @@ class BaseSqliteRepository(Generic[ModelT, EntityT]):  # noqa: UP046
             if is_last:
                 if part not in {c.key for c in mapper.columns}:
                     parent = parts[index - 1]
-                    raise ValueError(f"Unknown field '{part}' on '{parent}'")
+                    raise InvalidFilterError(f"Unknown field '{part}' on '{parent}'")
                 return getattr(current_model, part), join_models
             rel_prop = mapper.relationships.get(part)
             if rel_prop is None or not rel_prop.info.get("filterable"):
-                raise ValueError(f"Unknown or non-filterable relationship: '{part}'")
+                raise InvalidFilterError(
+                    f"Unknown or non-filterable relationship: '{part}'"
+                )
             current_model = rel_prop.mapper.class_
             join_models.append(current_model)
-        raise ValueError(f"Unknown filter field: '{field}'")
+        raise InvalidFilterError(f"Unknown filter field: '{field}'")
 
     def _join_related(self, stmt: Any, models: list[Any], joins: set[Any]) -> Any:
         for model in models:
@@ -162,7 +165,7 @@ class BaseSqliteRepository(Generic[ModelT, EntityT]):  # noqa: UP046
                 if _is_date_value(value):
                     column = cast(func.date(column), String)
                 elif op == "ilike":
-                    raise ValueError(
+                    raise InvalidFilterError(
                         "Operator 'ilike' is not supported for datetime fields"
                     )
                 else:
@@ -193,14 +196,14 @@ class BaseSqliteRepository(Generic[ModelT, EntityT]):  # noqa: UP046
             elif op == "has":
                 parts = field.split(".")
                 if len(parts) != 2:
-                    raise ValueError(
+                    raise InvalidFilterError(
                         f"Operator 'has' requires a 'relationship.field' path, "
                         f"got '{field}'"
                     )
                 rel_attr = getattr(self.model, parts[0])
                 stmt = stmt.where(rel_attr.has(column == value))
             else:
-                raise ValueError(f"Unknown filter operator: '{op}'")
+                raise InvalidFilterError(f"Unknown filter operator: '{op}'")
         return stmt
 
     def _apply_sort(

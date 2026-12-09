@@ -1,14 +1,17 @@
 from __future__ import annotations
 
+import logging
+
 from fastapi import FastAPI, Request
-from fastapi.responses import Response
+from fastapi.exceptions import RequestValidationError
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.core.errors import (
     DoesNotExistError,
     GitHubApiError,
     GitHubNotConfiguredError,
     InvalidCronExpressionError,
-    RateLimitExceededError,
+    InvalidFilterError,
     WorkflowNotDispatchableError,
 )
 from app.infra.fastapi.response import (
@@ -17,13 +20,40 @@ from app.infra.fastapi.response import (
     ResourceValidationError,
 )
 
+_logger = logging.getLogger(__name__)
+
+
+def _format_validation_error(exc: RequestValidationError) -> str:
+    parts: list[str] = []
+    for err in exc.errors():
+        loc_items = [str(item) for item in err.get("loc", ()) if item != "body"]
+        msg = str(err.get("msg", "Invalid value"))
+        parts.append(f"{'.'.join(loc_items)}: {msg}" if loc_items else msg)
+    return "; ".join(parts) or "Validation error"
+
 
 def setup_exception_handlers(app: FastAPI) -> None:
     """Register exception handlers on the FastAPI application."""
 
-    @app.exception_handler(ValueError)
-    async def value_error_handler(
-        _request: Request, exc: ValueError
+    @app.exception_handler(RequestValidationError)
+    async def request_validation_handler(
+        _request: Request, exc: RequestValidationError
+    ) -> ResourceValidationError:
+        return ResourceValidationError(message=_format_validation_error(exc))
+
+    @app.exception_handler(StarletteHTTPException)
+    async def http_exception_handler(
+        _request: Request, exc: StarletteHTTPException
+    ) -> ErrorResponse:
+        return ErrorResponse(
+            status_code=exc.status_code,
+            message=str(exc.detail),
+            headers=exc.headers,
+        )
+
+    @app.exception_handler(InvalidFilterError)
+    async def invalid_filter_handler(
+        _request: Request, exc: InvalidFilterError
     ) -> ResourceValidationError:
         return ResourceValidationError(message=str(exc))
 
@@ -39,16 +69,6 @@ def setup_exception_handlers(app: FastAPI) -> None:
     ) -> ErrorResponse:
         status_code = 502 if exc.status_code >= 500 else exc.status_code
         return ErrorResponse(status_code=status_code, message=str(exc))
-
-    @app.exception_handler(RateLimitExceededError)
-    async def rate_limit_handler(
-        _request: Request, exc: RateLimitExceededError
-    ) -> Response:
-        return ErrorResponse(
-            status_code=429,
-            message=str(exc),
-            data={"retry_after": exc.retry_after},
-        )
 
     @app.exception_handler(GitHubNotConfiguredError)
     async def github_not_configured_handler(
@@ -67,3 +87,10 @@ def setup_exception_handlers(app: FastAPI) -> None:
         _request: Request, exc: WorkflowNotDispatchableError
     ) -> ResourceValidationError:
         return ResourceValidationError(message=str(exc))
+
+    @app.exception_handler(Exception)
+    async def unhandled_exception_handler(
+        request: Request, _exc: Exception
+    ) -> ErrorResponse:
+        _logger.exception("Unhandled error on %s %s", request.method, request.url.path)
+        return ErrorResponse(status_code=500, message="Internal server error")
