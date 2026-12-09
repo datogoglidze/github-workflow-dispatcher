@@ -13,12 +13,14 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { TableHead, TableRow } from "@/components/ui/table"
+import type { FilterOp } from "@/lib/filters"
 import { cn } from "@/lib/utils"
 
 export type ColumnFilterDef = {
   id: string
   filter?: "text" | "boolean" | "date"
   filterKey?: string
+  defaultOp?: FilterOp
 }
 
 const OPERATOR_SYMBOLS: Record<string, string> = {
@@ -107,11 +109,13 @@ export function ColumnFilterRow({
           )
         }
 
+        const dateOp = values[opKey] || column.defaultOp || "eq"
+
         return (
           <TableHead key={column.id} className="py-1.5 align-middle h-auto px-2">
             {column.filter === "text" ? (
               <div className="flex min-w-0 flex-1 items-center gap-1">
-                {renderOpMenu(textOps, values[opKey] || "ilike")}
+                {renderOpMenu(textOps, values[opKey] || column.defaultOp || "ilike")}
                 <Input
                   value={val}
                   onChange={(event) => onChange(key, event.target.value)}
@@ -123,7 +127,7 @@ export function ColumnFilterRow({
             ) : null}
             {column.filter === "boolean" ? (
               <div className="flex min-w-0 flex-1 items-center gap-1">
-                {renderOpMenu(booleanOps, values[opKey] || "eq")}
+                {renderOpMenu(booleanOps, values[opKey] || column.defaultOp || "eq")}
                 <Select
                   value={val || "all"}
                   onValueChange={(value) => onChange(key, value === "all" ? "" : value)}
@@ -141,8 +145,8 @@ export function ColumnFilterRow({
             ) : null}
             {column.filter === "date" ? (
               <div className="flex min-w-0 flex-1 items-center gap-1">
-                {renderOpMenu(dateOps, values[opKey] || "eq")}
-                {(values[opKey] || "eq") === "between" ? (
+                {renderOpMenu(dateOps, dateOp)}
+                {dateOp === "between" ? (
                   <div className="flex min-w-0 flex-1 items-center gap-1">
                     <Input
                       type="date"

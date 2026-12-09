@@ -43,6 +43,7 @@ const columns = [
     sortField: "status_code",
     filter: "text" as const,
     filterKey: "status_code",
+    defaultOp: "eq" as const,
   },
   { id: "run", label: "Run" },
   { id: "triggered", label: "Triggered", sortField: "triggered_at", filter: "date" as const, filterKey: "triggered_at" },
