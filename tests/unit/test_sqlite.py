@@ -112,4 +112,46 @@ def test_migration_creates_table() -> None:
         engine = create_engine(url)
         inspector = inspect(engine)
         assert "repositories" in inspector.get_table_names()
+
+        repo_indexes = {idx["name"] for idx in inspector.get_indexes("repositories")}
+        assert "ix_repositories_full_name" in repo_indexes
+        assert "ix_repositories_github_repository_id" not in repo_indexes
+
+        wf_uniques = {
+            uc["name"]: uc["column_names"]
+            for uc in inspector.get_unique_constraints("workflows")
+        }
+        assert wf_uniques["uq_workflows_repo_github_id"] == [
+            "repo_id",
+            "github_workflow_id",
+        ]
         engine.dispose()
+
+
+def test_workflow_unique_constraint_rejects_duplicates() -> None:
+    from sqlalchemy.exc import IntegrityError
+
+    from app.core.workflows.entities import Workflow
+
+    db = make_in_memory_db()
+    repo = Repository(name="r", full_name="o/r", default_branch="main")
+    with db.uow() as uow:
+        uow.repositories.create_one(repo)
+        uow.workflows.create_one(
+            Workflow(
+                repo_id=repo.id,
+                github_workflow_id=101,
+                name="CI",
+                path=".github/workflows/ci.yml",
+            )
+        )
+
+    with pytest.raises(IntegrityError), db.uow() as uow:
+        uow.workflows.create_one(
+            Workflow(
+                repo_id=repo.id,
+                github_workflow_id=101,
+                name="CI Duplicate",
+                path=".github/workflows/ci.yml",
+            )
+        )
