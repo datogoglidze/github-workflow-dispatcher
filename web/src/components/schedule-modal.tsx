@@ -170,7 +170,7 @@ export function ScheduleModal({
               id="schedule-ref"
               value={refValue}
               onChange={(event) => setRefValue(event.target.value)}
-              placeholder={selected?.repository.default_branch ?? "default branch"}
+              placeholder={selected?.repository?.default_branch ?? "default branch"}
               className="font-mono"
               disabled={pending}
             />

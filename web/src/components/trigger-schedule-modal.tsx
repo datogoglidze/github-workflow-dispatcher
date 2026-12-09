@@ -75,7 +75,9 @@ export function TriggerScheduleModal({
         {schedule ? (
           <div className="space-y-2 text-xs">
             <p className="text-sm font-medium">{schedule.workflow.name}</p>
-            <p className="text-muted-foreground">{schedule.workflow.repository.full_name}</p>
+            <p className="text-muted-foreground">
+              {schedule.workflow.repository?.full_name ?? "—"}
+            </p>
             <p>
               <span className="text-muted-foreground">Ref </span>
               <span className="font-mono">{schedule.ref ?? "default branch"}</span>

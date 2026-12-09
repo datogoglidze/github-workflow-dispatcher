@@ -1,14 +1,16 @@
 from __future__ import annotations
 
+import asyncio
 import logging
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
 
 from app.core.repositories.entities import Repository
+from app.core.sync.ports import GitHubSync
+from app.core.uow import UnitOfWork
 from app.core.workflows.entities import Workflow
-from app.plugins.github.client import GitHubClient
 from app.plugins.github.parser import is_workflow_dispatchable
 
 _logger = logging.getLogger(__name__)
@@ -23,11 +25,18 @@ class SyncResult:
 
 @dataclass
 class SyncService:
-    uow_factory: Callable[[], Any]
-    github_client: GitHubClient
+    uow_factory: Callable[[], UnitOfWork]
+    github_client: GitHubSync
     on_schedule_disabled: Callable[[str], None] | None = None
+    _sync_lock: asyncio.Lock = field(
+        default_factory=asyncio.Lock, init=False, repr=False
+    )
 
     async def sync_all(self) -> SyncResult:
+        async with self._sync_lock:
+            return await self._sync_all_locked()
+
+    async def _sync_all_locked(self) -> SyncResult:
         # ----------------------------------------------------------------
         # Phase 1: Fetch everything from GitHub BEFORE opening the UoW
         # ----------------------------------------------------------------

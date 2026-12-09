@@ -25,3 +25,8 @@ def test_cors_origins_single_value() -> None:
 
 def test_default_log_level() -> None:
     assert Settings.model_fields["log_level"].default == "INFO"
+
+
+def test_default_frontend_origins_is_not_wildcard() -> None:
+    default = Settings.model_fields["frontend_origins"].default
+    assert default == "http://localhost:3000,http://localhost:8002"

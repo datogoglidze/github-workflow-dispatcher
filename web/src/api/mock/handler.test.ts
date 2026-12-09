@@ -14,7 +14,7 @@ describe("handleMockRequest", () => {
   it("returns mock health status", async () => {
     const health = await handleMockRequest<HealthStatus>("/health")
     expect(health.status).toBe("healthy")
-    expect(health.scheduler.is_running).toBe(true)
+    expect(health.scheduler?.is_running).toBe(true)
   })
 
   it("lists and filters repositories", async () => {

@@ -26,3 +26,9 @@ class RepositoriesResponse(BaseModel):
 
 class RepositoryEnvelope(BaseModel):
     repository: RepositoryResponse
+
+
+class SyncResponse(BaseModel):
+    repositories_synced: int
+    workflows_synced: int
+    workflows_marked_deleted: int

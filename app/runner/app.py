@@ -34,6 +34,7 @@ def create_app(
             dispatcher_service=container.dispatcher_service,
             scheduler_service=container.scheduler_service,
             rate_limiter=container.rate_limiter,
+            github_client=container.github_client,
         )
         .with_router(root_router)
         .with_router(health_router)

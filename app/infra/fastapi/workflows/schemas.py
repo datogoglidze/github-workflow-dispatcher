@@ -28,10 +28,8 @@ class WorkflowsResponse(BaseModel):
     offset: int
 
 
-class SyncResponse(BaseModel):
-    repositories_synced: int
-    workflows_synced: int
-    workflows_marked_deleted: int
+class WorkflowEnvelope(BaseModel):
+    workflow: WorkflowResponse
 
 
 class TriggerWorkflowRequest(BaseModel):

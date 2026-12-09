@@ -9,35 +9,21 @@ from app.core.errors import DoesNotExistError
 from app.infra.fastapi.dependencies import (
     DispatcherServiceDependency,
     RepositoriesServiceDependency,
-    SyncServiceDependency,
     WorkflowsServiceDependency,
 )
 from app.infra.fastapi.logs.mappers import map_dispatch_log
+from app.infra.fastapi.logs.schemas import DispatchLogEnvelope
 from app.infra.fastapi.query import parse_query_filters
 from app.infra.fastapi.repositories.mappers import map_repository
-from app.infra.fastapi.response import ResourceFound
+from app.infra.fastapi.response import ResourceFound, Response
 from app.infra.fastapi.workflows.schemas import (
-    SyncResponse,
     TriggerWorkflowRequest,
+    WorkflowEnvelope,
     WorkflowResponse,
     WorkflowsResponse,
 )
 
 router = APIRouter(tags=["workflows"])
-
-
-@router.post("/repositories/sync", response_model=None)
-async def sync_repositories(
-    sync_service: SyncServiceDependency,
-) -> ResourceFound:
-    result = await sync_service.sync_all()
-    return ResourceFound(
-        **SyncResponse(
-            repositories_synced=result.repositories_synced,
-            workflows_synced=result.workflows_synced,
-            workflows_marked_deleted=result.workflows_marked_deleted,
-        ).model_dump()
-    )
 
 
 def _build_workflow_response(
@@ -58,7 +44,7 @@ def _build_workflow_response(
     )
 
 
-@router.get("/workflows", response_model=None)
+@router.get("/workflows", response_model=Response[WorkflowsResponse])
 async def list_workflows(
     request: Request,
     workflows_service: WorkflowsServiceDependency,
@@ -86,17 +72,15 @@ async def list_workflows(
     repo_map = {r.id: r for r in repos}
 
     return ResourceFound(
-        **WorkflowsResponse(
-            workflows=[_build_workflow_response(w, repo_map) for w in workflows],
-            count=len(workflows),
-            total=total,
-            limit=limit,
-            offset=offset,
-        ).model_dump()
+        workflows=[_build_workflow_response(w, repo_map) for w in workflows],
+        count=len(workflows),
+        total=total,
+        limit=limit,
+        offset=offset,
     )
 
 
-@router.get("/workflows/{workflow_id}", response_model=None)
+@router.get("/workflows/{workflow_id}", response_model=Response[WorkflowEnvelope])
 async def get_workflow(
     workflow_id: str,
     workflows_service: WorkflowsServiceDependency,
@@ -107,12 +91,13 @@ async def get_workflow(
     with contextlib.suppress(DoesNotExistError):
         repo = repositories_service.read_one(workflow.repo_id)
     repo_map = {repo.id: repo} if repo else {}
-    return ResourceFound(
-        **{"workflow": _build_workflow_response(workflow, repo_map).model_dump()}
-    )
+    return ResourceFound(workflow=_build_workflow_response(workflow, repo_map))
 
 
-@router.post("/workflows/{workflow_id}/trigger", response_model=None)
+@router.post(
+    "/workflows/{workflow_id}/trigger",
+    response_model=Response[DispatchLogEnvelope],
+)
 async def trigger_workflow(
     workflow_id: str,
     dispatcher: DispatcherServiceDependency,
@@ -121,4 +106,4 @@ async def trigger_workflow(
     ref = body.ref if body is not None else None
     inputs = body.inputs if body is not None else None
     log = await dispatcher.trigger_workflow(workflow_id, ref=ref, inputs=inputs)
-    return ResourceFound(**{"log": map_dispatch_log(log).model_dump()})
+    return ResourceFound(log=map_dispatch_log(log))

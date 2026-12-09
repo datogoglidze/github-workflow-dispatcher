@@ -2,6 +2,8 @@
 
 A GitHub Actions workflow scheduler and on-demand dispatcher. The system synchronizes repositories and `workflow_dispatch` workflows from a target GitHub organization, evaluates schedules in UTC using APScheduler, and records every dispatch in an audit log with links to the corresponding GitHub Actions run. It includes a FastAPI backend and a React/TypeScript web interface.
 
+- **Live Demo (mock data / `FAKE=true` mode):** <https://github-workflow-dispatcher.vercel.app/>
+
 > **Note:** This project was originally built in 2 days for the **IBM Bob 2.0 Hackathon**. Session artifacts in `bob_sessions/` and `.bobignore` are kept intentionally as part of that submission.
 
 ## Table of Contents
@@ -19,6 +21,7 @@ A GitHub Actions workflow scheduler and on-demand dispatcher. The system synchro
   - [Backend Commands](#backend-commands)
   - [Frontend Commands](#frontend-commands)
 - [API Documentation](#api-documentation)
+- [Security and Deployment](#security-and-deployment)
 - [CI/CD and Container Registry](#cicd-and-container-registry)
 
 ## Architecture
@@ -69,7 +72,7 @@ All backend environment variables are prefixed with `WORKFLOW_DISPATCHER_`:
 | `WORKFLOW_DISPATCHER_GITHUB_APP_PRIVATE_KEY` | | PEM private key string (literal `\n` characters supported) |
 | `WORKFLOW_DISPATCHER_DATABASE_URL` | `sqlite:///./github_workflow_dispatcher.sqlite` | SQLAlchemy database connection string |
 | `WORKFLOW_DISPATCHER_DATABASE_MIGRATE` | `true` | Automatically run Alembic migrations on startup |
-| `WORKFLOW_DISPATCHER_FRONTEND_ORIGINS` | `*` | Allowed CORS origins (comma-separated list) |
+| `WORKFLOW_DISPATCHER_FRONTEND_ORIGINS` | `http://localhost:3000,http://localhost:8002` | Allowed CORS origins (comma-separated list) |
 | `WORKFLOW_DISPATCHER_LOG_LEVEL` | `INFO` | Python logging level (`DEBUG`, `INFO`, `WARNING`, `ERROR`) |
 | `WORKFLOW_DISPATCHER_RATE_LIMIT_PER_SECOND` | `3.0` | GitHub API rate limiter refill rate per second |
 | `WORKFLOW_DISPATCHER_RATE_LIMIT_BURST` | `5` | Maximum token bucket burst capacity |
@@ -238,6 +241,14 @@ npm run dev
 
 The frontend server starts on <http://localhost:3000>.
 
+To run the frontend locally with standalone mock data (no backend or GitHub App required), set `FAKE=true` in `web/.env` or run:
+
+```bash
+cd web
+npm ci
+FAKE=true npm run dev
+```
+
 ## Development and Testing
 
 ### Backend Commands
@@ -273,6 +284,14 @@ When the backend is running, API specifications are accessible at:
 - Swagger UI: <http://localhost:8000/docs> (or port 8001 under Docker Compose)
 - ReDoc: <http://localhost:8000/redoc> (or port 8001 under Docker Compose)
 - Health Check: `GET http://localhost:8000/health`
+
+## Security and Deployment
+
+This application does **not** include built-in authentication or authorization. Any client that can reach the API can synchronize repositories, trigger `workflow_dispatch` workflows, and create, edit, or delete schedules.
+
+- **Do not expose this service directly to the public internet.** Run it on a private network or behind a VPN / identity-aware proxy / authenticating reverse proxy (for example, Cloudflare Access, Tailscale, `oauth2-proxy`, or Nginx with authentication).
+- **Keep CORS restricted.** `WORKFLOW_DISPATCHER_FRONTEND_ORIGINS` defaults to `http://localhost:3000,http://localhost:8002` (local Vite dev server and Docker Compose UI). In deployed environments, set it to the exact origin(s) serving the Web UI and avoid `*`.
+- **Protect the GitHub App private key.** Supply `WORKFLOW_DISPATCHER_GITHUB_APP_PRIVATE_KEY` via a secret manager or environment injection at runtime and never commit `.env` or `.pem` files.
 
 ## CI/CD and Container Registry
 

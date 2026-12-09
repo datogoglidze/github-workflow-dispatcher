@@ -198,16 +198,19 @@ export function SchedulesPage() {
                     schedule.id in enabledOverride
                       ? enabledOverride[schedule.id]
                       : schedule.is_enabled
+                  const workflowActive =
+                    schedule.workflow.state === "active" && schedule.workflow.is_dispatchable
+                  const repo = schedule.workflow.repository
                   const logsSearch = new URLSearchParams({
                     "workflow_name[eq]": schedule.workflow.name,
-                    "repository_full_name[eq]": schedule.workflow.repository.full_name,
+                    ...(repo ? { "repository_full_name[eq]": repo.full_name } : {}),
                   })
                   return (
                     <TableRow key={schedule.id}>
                       <TableCell>
                         <Switch
                           checked={enabled}
-                          disabled={pendingToggle === schedule.id}
+                          disabled={pendingToggle === schedule.id || (!enabled && !workflowActive)}
                           aria-label={`Active ${schedule.workflow.name}`}
                           onCheckedChange={(checked) => void toggleEnabled(schedule, checked)}
                         />
@@ -218,9 +221,11 @@ export function SchedulesPage() {
                         </ExternalAnchor>
                       </TableCell>
                       <TableCell>
-                        <ExternalAnchor href={schedule.workflow.repository.url}>
-                          {schedule.workflow.repository.full_name}
-                        </ExternalAnchor>
+                        {repo ? (
+                          <ExternalAnchor href={repo.url}>{repo.full_name}</ExternalAnchor>
+                        ) : (
+                          <span className="text-muted-foreground">—</span>
+                        )}
                       </TableCell>
                       <TableCell>
                         <CronBadge expression={schedule.cron_expression} />

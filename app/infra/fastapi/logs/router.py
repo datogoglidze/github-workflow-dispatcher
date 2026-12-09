@@ -12,9 +12,13 @@ from app.infra.fastapi.dependencies import (
     WorkflowsServiceDependency,
 )
 from app.infra.fastapi.logs.mappers import map_dispatch_log
-from app.infra.fastapi.logs.schemas import DispatchLogResponse, DispatchLogsResponse
+from app.infra.fastapi.logs.schemas import (
+    DispatchLogEnvelope,
+    DispatchLogResponse,
+    DispatchLogsResponse,
+)
 from app.infra.fastapi.query import parse_query_filters
-from app.infra.fastapi.response import ResourceFound
+from app.infra.fastapi.response import ResourceFound, Response
 from app.infra.fastapi.schedules.mappers import embedded_schedules
 from app.infra.fastapi.schedules.schemas import ScheduleResponse
 
@@ -39,7 +43,7 @@ def _map_log(
     return map_dispatch_log(log, schedule)
 
 
-@router.get("/logs", response_model=None)
+@router.get("/logs", response_model=Response[DispatchLogsResponse])
 async def list_logs(
     request: Request,
     logs_service: DispatchLogsServiceDependency,
@@ -60,17 +64,15 @@ async def list_logs(
         logs, schedules_service, workflows_service, repositories_service
     )
     return ResourceFound(
-        **DispatchLogsResponse(
-            logs=[_map_log(log, schedule_map) for log in logs],
-            count=len(logs),
-            total=total,
-            limit=limit,
-            offset=offset,
-        ).model_dump()
+        logs=[_map_log(log, schedule_map) for log in logs],
+        count=len(logs),
+        total=total,
+        limit=limit,
+        offset=offset,
     )
 
 
-@router.get("/logs/{log_id}", response_model=None)
+@router.get("/logs/{log_id}", response_model=Response[DispatchLogEnvelope])
 async def get_log(
     log_id: str,
     logs_service: DispatchLogsServiceDependency,
@@ -82,4 +84,4 @@ async def get_log(
     schedule_map = _embedded(
         [log], schedules_service, workflows_service, repositories_service
     )
-    return ResourceFound(**{"log": _map_log(log, schedule_map).model_dump()})
+    return ResourceFound(log=_map_log(log, schedule_map))

@@ -94,7 +94,7 @@ export function RunWorkflowModal({
                 id="git-ref"
                 value={refValue}
                 onChange={(event) => setRefValue(event.target.value)}
-                placeholder={workflow.repository.default_branch}
+                placeholder={workflow.repository?.default_branch ?? "main"}
                 className="font-mono"
                 disabled={pending}
               />

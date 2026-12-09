@@ -13,8 +13,6 @@ type ErrorBody = {
   detail?: unknown
 }
 
-import { handleMockRequest } from "@/api/mock/handler"
-
 export const isFakeMode =
   import.meta.env.FAKE === "true" ||
   import.meta.env.FAKE === "1" ||
@@ -86,6 +84,7 @@ export function buildQueryString(params: QueryParams): string {
 
 export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
   if (isFakeMode) {
+    const { handleMockRequest } = await import("@/api/mock/handler")
     return handleMockRequest<T>(path, init)
   }
 

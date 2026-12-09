@@ -3,7 +3,16 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import JSON, Boolean, ForeignKey, Index, Integer, String, Text
+from sqlalchemy import (
+    JSON,
+    Boolean,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.infra.sqlite import Base
@@ -30,10 +39,7 @@ class RepositoryModel(Base):
         "WorkflowModel", back_populates="repository", lazy="select"
     )
 
-    __table_args__ = (
-        Index("ix_repositories_full_name", "full_name"),
-        Index("ix_repositories_github_repository_id", "github_repository_id"),
-    )
+    __table_args__ = (Index("ix_repositories_full_name", "full_name"),)
 
 
 class WorkflowModel(Base):
@@ -63,6 +69,11 @@ class WorkflowModel(Base):
     )
 
     __table_args__ = (
+        UniqueConstraint(
+            "repo_id",
+            "github_workflow_id",
+            name="uq_workflows_repo_github_id",
+        ),
         Index("ix_workflows_repo_id", "repo_id"),
         Index("ix_workflows_github_workflow_id", "github_workflow_id"),
     )

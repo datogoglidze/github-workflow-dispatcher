@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import Any
 
 from fastapi.responses import JSONResponse
@@ -19,7 +20,7 @@ class Response[T](BaseModel):
 # ---------------------------------------------------------------------------
 
 
-class SuccessResponse(dict):  # type: ignore[type-arg]
+class SuccessResponse(dict[str, Any]):
     """Base class for success envelope dicts returned directly from route handlers."""
 
     def __init__(self, *, _code: int = 200, **data: Any) -> None:
@@ -54,6 +55,7 @@ class ErrorResponse(JSONResponse):
         status_code: int,
         message: str,
         data: dict[str, Any] | None = None,
+        headers: Mapping[str, str] | None = None,
     ) -> None:
         content: dict[str, Any] = {
             "status": "fail",
@@ -62,7 +64,7 @@ class ErrorResponse(JSONResponse):
         }
         if data is not None:
             content["data"] = data
-        super().__init__(status_code=status_code, content=content)
+        super().__init__(status_code=status_code, content=content, headers=headers)
 
 
 class ResourceNotFound(ErrorResponse):
@@ -70,13 +72,6 @@ class ResourceNotFound(ErrorResponse):
 
     def __init__(self, message: str = "Resource not found") -> None:
         super().__init__(status_code=404, message=message)
-
-
-class ResourceExists(ErrorResponse):
-    """409 Conflict error envelope."""
-
-    def __init__(self, message: str = "Resource already exists") -> None:
-        super().__init__(status_code=409, message=message)
 
 
 class ResourceValidationError(ErrorResponse):

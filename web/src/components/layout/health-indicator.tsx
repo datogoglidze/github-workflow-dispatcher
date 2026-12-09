@@ -100,8 +100,14 @@ export function HealthIndicator() {
                     <CardTitle>Scheduler</CardTitle>
                   </CardHeader>
                   <CardContent className="space-y-1 text-xs">
-                    <p>Running: {health.scheduler.is_running ? "Yes" : "No"}</p>
-                    <p>Jobs: {health.scheduler.jobs_count}</p>
+                    {health.scheduler ? (
+                      <>
+                        <p>Running: {health.scheduler.is_running ? "Yes" : "No"}</p>
+                        <p>Jobs: {health.scheduler.jobs_count}</p>
+                      </>
+                    ) : (
+                      <p className="text-muted-foreground">Unavailable</p>
+                    )}
                   </CardContent>
                 </Card>
                 <Card size="sm">
@@ -109,9 +115,15 @@ export function HealthIndicator() {
                     <CardTitle>Rate limiter</CardTitle>
                   </CardHeader>
                   <CardContent className="space-y-1 text-xs">
-                    <p>Rate: {health.rate_limiter.rate_per_second}/s</p>
-                    <p>Capacity: {health.rate_limiter.capacity}</p>
-                    <p>Tokens: {health.rate_limiter.current_tokens}</p>
+                    {health.rate_limiter ? (
+                      <>
+                        <p>Rate: {health.rate_limiter.rate_per_second}/s</p>
+                        <p>Capacity: {health.rate_limiter.capacity}</p>
+                        <p>Tokens: {health.rate_limiter.current_tokens}</p>
+                      </>
+                    ) : (
+                      <p className="text-muted-foreground">Unavailable</p>
+                    )}
                   </CardContent>
                 </Card>
               </div>

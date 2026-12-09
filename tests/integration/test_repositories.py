@@ -106,3 +106,64 @@ async def test_datetime_serialized_with_offset(
     # Must include a UTC offset (+00:00 or Z), not be a naive ISO string
     assert r["last_synced_at"] is not None
     assert "+" in r["last_synced_at"] or r["last_synced_at"].endswith("Z")
+
+
+async def test_sort_by_query_param_does_not_crash(
+    client: AsyncClient, database: Sqlite
+) -> None:
+    seed_repositories(
+        database,
+        Repository(name="alpha", full_name="org/alpha", default_branch="main"),
+    )
+    response = await client.get("/repositories?sort_by=abc")
+    assert response.status_code == 200
+    assert response.json()["data"]["count"] == 1
+
+
+async def test_has_operator_without_dot_returns_422(client: AsyncClient) -> None:
+    response = await client.get("/repositories?name[has]=alpha")
+    assert response.status_code == 422
+    body = response.json()
+    assert body["status"] == "fail"
+    assert body["code"] == 422
+
+
+async def test_datetime_iso_filter_and_invalid_datetime_returns_422(
+    client: AsyncClient, database: Sqlite
+) -> None:
+    early = Repository(
+        name="early",
+        full_name="org/early",
+        default_branch="main",
+        last_synced_at=datetime(2025, 1, 1, 10, 0, 0, tzinfo=UTC),
+    )
+    late = Repository(
+        name="late",
+        full_name="org/late",
+        default_branch="main",
+        last_synced_at=datetime(2026, 6, 15, 12, 0, 0, tzinfo=UTC),
+    )
+    seed_repositories(database, early, late)
+
+    iso_resp = await client.get("/repositories?last_synced_at[gt]=2026-01-01T00:00:00Z")
+    assert iso_resp.status_code == 200
+    names = [r["name"] for r in iso_resp.json()["data"]["repositories"]]
+    assert names == ["late"]
+
+    date_resp = await client.get("/repositories?last_synced_at[eq]=2026-06-15")
+    assert date_resp.status_code == 200
+    assert [r["name"] for r in date_resp.json()["data"]["repositories"]] == ["late"]
+
+    range_resp = await client.get(
+        "/repositories?last_synced_at[between]=2025-01-01T00:00:00Z,2025-12-31T23:59:59Z"
+    )
+    assert range_resp.status_code == 200
+    assert [r["name"] for r in range_resp.json()["data"]["repositories"]] == ["early"]
+
+    bad_resp = await client.get("/repositories?last_synced_at=not-a-date")
+    assert bad_resp.status_code == 422
+    assert bad_resp.json()["status"] == "fail"
+
+    ilike_resp = await client.get("/repositories?last_synced_at[ilike]=%2026%")
+    assert ilike_resp.status_code == 422
+    assert ilike_resp.json()["status"] == "fail"

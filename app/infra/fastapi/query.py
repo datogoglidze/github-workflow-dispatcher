@@ -25,7 +25,7 @@ def parse_query_filters(query_params: Any) -> dict[str, Any]:
             key = raw_key
 
         # skip pagination/sort params that belong to the route itself
-        if key in ("limit", "offset"):
+        if key in ("limit", "offset", "sort_by"):
             continue
 
         if key in filters:
@@ -37,4 +37,4 @@ def parse_query_filters(query_params: Any) -> dict[str, Any]:
         else:
             filters[key] = value
 
-    return {"sort_by": sort_by, **filters}
+    return {**filters, "sort_by": sort_by}

@@ -137,3 +137,39 @@ async def test_unconfigured_github_returns_503(
 ) -> None:
     resp = await unconfigured_client.post("/repositories/sync")
     assert resp.status_code == 503
+
+
+async def test_concurrent_sync_all_is_serialized(database: Sqlite) -> None:
+    import asyncio
+
+    active = 0
+    max_active = 0
+
+    mock_gh = AsyncMock(spec=GitHubClient)
+    mock_gh.org = "acme"
+
+    async def slow_list_repos() -> list[dict[str, Any]]:
+        nonlocal active, max_active
+        active += 1
+        max_active = max(max_active, active)
+        await asyncio.sleep(0.05)
+        active -= 1
+        return [_make_gh_repo(1001, "payments", "acme")]
+
+    mock_gh.list_org_repositories.side_effect = slow_list_repos
+    mock_gh.list_repo_workflows.return_value = [
+        _make_gh_workflow(501, "CI", ".github/workflows/ci.yml")
+    ]
+    mock_gh.get_workflow_file.return_value = (_DISPATCH_YAML, "abc123")
+
+    sync_service = SyncService(uow_factory=database.uow, github_client=mock_gh)
+
+    results = await asyncio.gather(
+        sync_service.sync_all(),
+        sync_service.sync_all(),
+    )
+
+    assert max_active == 1
+    assert all(r.repositories_synced == 1 and r.workflows_synced == 1 for r in results)
+    with database.uow() as uow:
+        assert uow.workflows.count() == 1

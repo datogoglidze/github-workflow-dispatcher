@@ -69,7 +69,6 @@ export function DashboardPage() {
     [refreshKey],
   )
   const repositories = useFetch(() => listRepositories({ limit: 1 }), [refreshKey])
-  const logsTotal = useFetch(() => listLogs({ limit: 1 }), [refreshKey, revision])
   const upcoming = useFetch(
     () =>
       listSchedules({
@@ -118,8 +117,8 @@ export function DashboardPage() {
         <MetricCard
           title="Execution Logs"
           to="/logs"
-          value={logsTotal.data?.total}
-          loading={logsTotal.loading}
+          value={recent.data?.total}
+          loading={recent.loading}
           icon={ScrollText}
         />
       </div>
@@ -159,8 +158,8 @@ export function DashboardPage() {
                           <WorkflowRepo
                             name={schedule.workflow.name}
                             nameHref={schedule.workflow.url}
-                            repo={schedule.workflow.repository.full_name}
-                            repoHref={schedule.workflow.repository.url}
+                            repo={schedule.workflow.repository?.full_name ?? "—"}
+                            repoHref={schedule.workflow.repository?.url}
                           />
                         </TableCell>
                         <TableCell>

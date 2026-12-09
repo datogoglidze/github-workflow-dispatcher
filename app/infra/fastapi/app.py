@@ -2,9 +2,8 @@ from __future__ import annotations
 
 import logging
 import time
-from collections.abc import AsyncGenerator, Callable
+from collections.abc import AsyncGenerator, Awaitable, Callable
 from contextlib import asynccontextmanager
-from typing import Any
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -12,9 +11,14 @@ from fastapi.routing import APIRouter
 from starlette.requests import Request
 from starlette.responses import Response
 
+from app.core.dispatcher.limiter import TokenBucketRateLimiter
+from app.core.dispatcher.service import DispatcherService
+from app.core.sync.service import SyncService
 from app.infra.fastapi.errors import setup_exception_handlers
+from app.infra.scheduler.service import SchedulerService
 from app.infra.sqlite import Base
 from app.infra.sqlite.database import Sqlite
+from app.plugins.github.client import GitHubClient
 
 _logger = logging.getLogger(__name__)
 
@@ -26,13 +30,14 @@ def create_api(
     database: Sqlite,
     database_migrate: bool = True,
     lifespan_hooks: list[Callable[[], AsyncGenerator[None]]] | None = None,
-    sync_service: Any | None = None,
-    dispatcher_service: Any | None = None,
-    scheduler_service: Any | None = None,
-    rate_limiter: Any | None = None,
+    sync_service: SyncService | None = None,
+    dispatcher_service: DispatcherService | None = None,
+    scheduler_service: SchedulerService | None = None,
+    rate_limiter: TokenBucketRateLimiter | None = None,
+    github_client: GitHubClient | None = None,
 ) -> FastAPI:
     @asynccontextmanager
-    async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
+    async def lifespan(_app: FastAPI) -> AsyncGenerator[None]:
         _logger.info("Starting github-workflow-dispatcher API")
 
         # Database initialisation
@@ -44,12 +49,6 @@ def create_api(
 
             migrate_database(database.database_url, enabled=database_migrate)
 
-        app.state.database = database
-        app.state.sync_service = sync_service
-        app.state.dispatcher_service = dispatcher_service
-        app.state.scheduler_service = scheduler_service
-        app.state.rate_limiter = rate_limiter
-
         if scheduler_service is not None:
             scheduler_service.start()
 
@@ -58,12 +57,15 @@ def create_api(
                 async for _ in hook():
                     pass
 
-        yield
-
-        if scheduler_service is not None:
-            scheduler_service.shutdown()
-        _logger.info("Stopped github-workflow-dispatcher API")
-        database.dispose()
+        try:
+            yield
+        finally:
+            if scheduler_service is not None:
+                scheduler_service.shutdown()
+            if github_client is not None:
+                await github_client.aclose()
+            _logger.info("Stopped github-workflow-dispatcher API")
+            database.dispose()
 
     app = FastAPI(
         title="GitHub Workflow Dispatcher & Scheduler",
@@ -71,6 +73,13 @@ def create_api(
         swagger_ui_parameters={"docExpansion": "none"},
         lifespan=lifespan,
     )
+
+    app.state.database = database
+    app.state.sync_service = sync_service
+    app.state.dispatcher_service = dispatcher_service
+    app.state.scheduler_service = scheduler_service
+    app.state.rate_limiter = rate_limiter
+    app.state.github_client = github_client
 
     # CORS — allow_credentials only when wildcard is NOT present
     allow_credentials = "*" not in cors_origins
@@ -85,7 +94,7 @@ def create_api(
     # HTTP request logging middleware
     @app.middleware("http")
     async def log_requests(
-        request: Request, call_next: Callable[[Request], Any]
+        request: Request, call_next: Callable[[Request], Awaitable[Response]]
     ) -> Response:
         start = time.perf_counter()
         try:

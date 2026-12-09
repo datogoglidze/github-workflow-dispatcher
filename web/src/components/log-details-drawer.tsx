@@ -39,6 +39,7 @@ export function LogDetailsDrawer({
 }) {
   const target = log?.target ?? null
   const live = log?.schedule ?? null
+  const isManualRun = target != null && target.cron_expression == null
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -64,15 +65,17 @@ export function LogDetailsDrawer({
                   className="text-primary hover:underline"
                   to={`/schedules?${new URLSearchParams({
                     "workflow.name[eq]": live.workflow.name,
-                    "workflow.repository.full_name[eq]": live.workflow.repository.full_name,
+                    ...(live.workflow.repository
+                      ? { "workflow.repository.full_name[eq]": live.workflow.repository.full_name }
+                      : {}),
                   }).toString()}`}
                 >
                   {live.workflow.name} · {live.cron_expression}
                 </Link>
-              ) : log.schedule_id ? (
-                <p>Deleted</p>
-              ) : (
+              ) : isManualRun ? (
                 <p>None (manual run)</p>
+              ) : (
+                <p>Deleted</p>
               )}
             </div>
             <div className="flex flex-wrap items-center gap-2">
