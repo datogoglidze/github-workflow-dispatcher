@@ -101,3 +101,45 @@ async def test_value_error_returns_422_envelope() -> None:
     assert body["status"] == "fail"
     assert body["code"] == 422
     assert body["error"]["message"] == "something went wrong"
+
+
+def test_openapi_exposes_typed_response_schemas() -> None:
+    from app.runner.app import create_app
+
+    schema = create_app().openapi()
+    paths = schema["paths"]
+
+    expected_refs = {
+        ("/", "get", "200"): "Response_RootResponse_",
+        ("/health", "get", "200"): "HealthResponse",
+        ("/repositories", "get", "200"): "Response_RepositoriesResponse_",
+        ("/repositories/{repo_id}", "get", "200"): "Response_RepositoryEnvelope_",
+        ("/repositories/sync", "post", "200"): "Response_SyncResponse_",
+        ("/workflows", "get", "200"): "Response_WorkflowsResponse_",
+        ("/workflows/{workflow_id}", "get", "200"): "Response_WorkflowEnvelope_",
+        (
+            "/workflows/{workflow_id}/trigger",
+            "post",
+            "200",
+        ): "Response_DispatchLogEnvelope_",
+        ("/schedules", "post", "201"): "Response_ScheduleEnvelope_",
+        ("/schedules", "get", "200"): "Response_SchedulesResponse_",
+        ("/schedules/{schedule_id}", "get", "200"): "Response_ScheduleEnvelope_",
+        ("/schedules/{schedule_id}", "patch", "200"): "Response_ScheduleEnvelope_",
+        (
+            "/schedules/{schedule_id}/trigger",
+            "post",
+            "200",
+        ): "Response_DispatchLogEnvelope_",
+        ("/logs", "get", "200"): "Response_DispatchLogsResponse_",
+        ("/logs/{log_id}", "get", "200"): "Response_DispatchLogEnvelope_",
+    }
+
+    for (path, method, status_code), schema_name in expected_refs.items():
+        response_schema = paths[path][method]["responses"][status_code]["content"][
+            "application/json"
+        ]["schema"]
+        assert response_schema == {"$ref": f"#/components/schemas/{schema_name}"}
+
+    delete_response = paths["/schedules/{schedule_id}"]["delete"]["responses"]["204"]
+    assert "content" not in delete_response

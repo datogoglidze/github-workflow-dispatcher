@@ -39,3 +39,7 @@ class DispatchLogsResponse(BaseModel):
     total: int
     limit: int
     offset: int
+
+
+class DispatchLogEnvelope(BaseModel):
+    log: DispatchLogResponse

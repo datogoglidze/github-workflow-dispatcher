@@ -41,3 +41,7 @@ class SchedulesResponse(BaseModel):
     total: int
     limit: int
     offset: int
+
+
+class ScheduleEnvelope(BaseModel):
+    schedule: ScheduleResponse

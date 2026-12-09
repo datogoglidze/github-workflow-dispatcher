@@ -1,9 +1,8 @@
 from __future__ import annotations
 
-from typing import Annotated, Any
+from typing import Annotated
 
 from fastapi import APIRouter, Query, Request
-from starlette.responses import Response
 
 from app.core.schedules.entities import Schedule
 from app.infra.fastapi.dependencies import (
@@ -13,11 +12,14 @@ from app.infra.fastapi.dependencies import (
     WorkflowsServiceDependency,
 )
 from app.infra.fastapi.logs.mappers import map_dispatch_log
+from app.infra.fastapi.logs.schemas import DispatchLogEnvelope
 from app.infra.fastapi.query import parse_query_filters
-from app.infra.fastapi.response import ResourceCreated, ResourceFound
+from app.infra.fastapi.response import ResourceCreated, ResourceFound, Response
 from app.infra.fastapi.schedules.mappers import embedded_schedules, map_schedules
 from app.infra.fastapi.schedules.schemas import (
     ScheduleCreateRequest,
+    ScheduleEnvelope,
+    ScheduleResponse,
     SchedulesResponse,
     ScheduleUpdateRequest,
 )
@@ -33,16 +35,16 @@ def _scheduler(request: Request) -> SchedulerService | None:
     return scheduler
 
 
-def _dump_schedule(
+def _map_schedule(
     schedule: Schedule,
     workflows_service: WorkflowsServiceDependency,
     repositories_service: RepositoriesServiceDependency,
-) -> dict[str, Any]:
+) -> ScheduleResponse:
     mapped = map_schedules([schedule], workflows_service, repositories_service)
-    return mapped[schedule.id].model_dump()
+    return mapped[schedule.id]
 
 
-@router.post("/schedules", status_code=201, response_model=None)
+@router.post("/schedules", status_code=201, response_model=Response[ScheduleEnvelope])
 async def create_schedule(
     request: Request,
     body: ScheduleCreateRequest,
@@ -63,11 +65,11 @@ async def create_schedule(
     if scheduler is not None:
         scheduler.add_or_update_schedule_job(created)
     return ResourceCreated(
-        schedule=_dump_schedule(created, workflows_service, repositories_service)
+        schedule=_map_schedule(created, workflows_service, repositories_service)
     )
 
 
-@router.get("/schedules", response_model=None)
+@router.get("/schedules", response_model=Response[SchedulesResponse])
 async def list_schedules(
     request: Request,
     schedules_service: SchedulesServiceDependency,
@@ -86,19 +88,17 @@ async def list_schedules(
     total = schedules_service.count(**parsed)
     mapped = map_schedules(schedules, workflows_service, repositories_service)
     return ResourceFound(
-        **SchedulesResponse(
-            schedules=[
-                mapped[schedule.id] for schedule in schedules if schedule.id in mapped
-            ],
-            count=len(schedules),
-            total=total,
-            limit=limit,
-            offset=offset,
-        ).model_dump()
+        schedules=[
+            mapped[schedule.id] for schedule in schedules if schedule.id in mapped
+        ],
+        count=len(schedules),
+        total=total,
+        limit=limit,
+        offset=offset,
     )
 
 
-@router.get("/schedules/{schedule_id}", response_model=None)
+@router.get("/schedules/{schedule_id}", response_model=Response[ScheduleEnvelope])
 async def get_schedule(
     schedule_id: str,
     schedules_service: SchedulesServiceDependency,
@@ -107,11 +107,11 @@ async def get_schedule(
 ) -> ResourceFound:
     schedule = schedules_service.read_one(schedule_id)
     return ResourceFound(
-        schedule=_dump_schedule(schedule, workflows_service, repositories_service)
+        schedule=_map_schedule(schedule, workflows_service, repositories_service)
     )
 
 
-@router.patch("/schedules/{schedule_id}", response_model=None)
+@router.patch("/schedules/{schedule_id}", response_model=Response[ScheduleEnvelope])
 async def update_schedule(
     request: Request,
     schedule_id: str,
@@ -138,24 +138,26 @@ async def update_schedule(
     if scheduler is not None:
         scheduler.add_or_update_schedule_job(updated)
     return ResourceFound(
-        schedule=_dump_schedule(updated, workflows_service, repositories_service)
+        schedule=_map_schedule(updated, workflows_service, repositories_service)
     )
 
 
-@router.delete("/schedules/{schedule_id}", status_code=204, response_model=None)
+@router.delete("/schedules/{schedule_id}", status_code=204)
 async def delete_schedule(
     request: Request,
     schedule_id: str,
     schedules_service: SchedulesServiceDependency,
-) -> Response:
+) -> None:
     schedules_service.delete_one(schedule_id)
     scheduler = _scheduler(request)
     if scheduler is not None:
         scheduler.remove_schedule_job(schedule_id)
-    return Response(status_code=204)
 
 
-@router.post("/schedules/{schedule_id}/trigger", response_model=None)
+@router.post(
+    "/schedules/{schedule_id}/trigger",
+    response_model=Response[DispatchLogEnvelope],
+)
 async def trigger_schedule(
     schedule_id: str,
     dispatcher: DispatcherServiceDependency,
@@ -168,4 +170,4 @@ async def trigger_schedule(
         [log], schedules_service, workflows_service, repositories_service
     )
     embedded = schedule_map.get(log.schedule_id) if log.schedule_id else None
-    return ResourceFound(**{"log": map_dispatch_log(log, embedded).model_dump()})
+    return ResourceFound(log=map_dispatch_log(log, embedded))

@@ -19,7 +19,7 @@ class Response[T](BaseModel):
 # ---------------------------------------------------------------------------
 
 
-class SuccessResponse(dict):  # type: ignore[type-arg]
+class SuccessResponse(dict[str, Any]):
     """Base class for success envelope dicts returned directly from route handlers."""
 
     def __init__(self, *, _code: int = 200, **data: Any) -> None:
