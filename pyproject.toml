@@ -2,6 +2,7 @@
 name = "github-workflow-dispatcher"
 version = "0.1.0"
 description = "GitHub Workflow Dispatcher and Scheduler"
+readme = "README.md"
 requires-python = ">=3.13,<4"
 dependencies = [
     "fastapi>=0.115",
@@ -10,32 +11,22 @@ dependencies = [
     "pydantic-settings>=2.7",
     "typer>=0.15",
     "python-dotenv>=1.0",
-    "sqlalchemy (>=2.1.1,<3.0.0)",
-    "alembic (>=1.20.0,<2.0.0)",
-    "httpx (>=0.28.1,<0.29.0)",
-    "pyjwt[crypto] (>=2.15.0,<3.0.0)",
-    "cryptography (>=50.0.1,<51.0.0)",
-    "pyyaml (>=6.0.3,<7.0.0)",
-    "apscheduler (>=3.10.4,<4.0.0)",
+    "sqlalchemy>=2.1.1,<3.0.0",
+    "alembic>=1.20.0,<2.0.0",
+    "httpx>=0.28.1,<0.29.0",
+    "pyjwt[crypto]>=2.15.0,<3.0.0",
+    "cryptography>=50.0.1,<51.0.0",
+    "pyyaml>=6.0.3,<7.0.0",
+    "apscheduler>=3.10.4,<4.0.0",
 ]
 
 [tool.poetry]
 packages = [{ include = "app" }]
 
-[tool.poetry.dependencies]
-python = ">=3.13,<4"
-fastapi = ">=0.115"
-uvicorn = { version = ">=0.32", extras = ["standard"] }
-pydantic = ">=2.10"
-pydantic-settings = ">=2.7"
-typer = ">=0.15"
-python-dotenv = ">=1.0"
-
 [tool.poetry.group.dev.dependencies]
 pytest = ">=8.3"
 pytest-asyncio = ">=0.24"
 pytest-cov = ">=6.0"
-httpx = ">=0.28"
 
 [tool.poetry.group.lint.dependencies]
 mypy = ">=1.13"
