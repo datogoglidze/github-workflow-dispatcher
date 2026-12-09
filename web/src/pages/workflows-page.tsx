@@ -120,34 +120,40 @@ export function WorkflowsPage() {
                       <ExternalAnchor href={workflow.url}>{workflow.name}</ExternalAnchor>
                     </TableCell>
                     <TableCell>
-                      <div className="flex flex-col">
-                        <ExternalAnchor href={workflow.repository.url}>
-                          {workflow.repository.full_name}
-                        </ExternalAnchor>
-                        <span className="font-mono text-muted-foreground">
-                          branch: {workflow.repository.default_branch}
-                        </span>
-                      </div>
+                      {workflow.repository ? (
+                        <div className="flex flex-col">
+                          <ExternalAnchor href={workflow.repository.url}>
+                            {workflow.repository.full_name}
+                          </ExternalAnchor>
+                          <span className="font-mono text-muted-foreground">
+                            branch: {workflow.repository.default_branch}
+                          </span>
+                        </div>
+                      ) : (
+                        <span className="text-muted-foreground">—</span>
+                      )}
                     </TableCell>
                     <TableCell>
                       <WorkflowStateBadge state={workflow.state} />
                     </TableCell>
                     <TableCell>
-                      <div className="flex items-center gap-1">
-                        {workflow.state === "active" ? (
+                      {workflow.state === "active" ? (
+                        <div className="flex items-center gap-1">
                           <Button type="button" size="xs" onClick={() => setSelected(workflow)}>
                             Run
                           </Button>
-                        ) : null}
-                        <Button
-                          type="button"
-                          size="xs"
-                          variant="outline"
-                          onClick={() => setScheduleTarget(workflow)}
-                        >
-                          Schedule
-                        </Button>
-                      </div>
+                          <Button
+                            type="button"
+                            size="xs"
+                            variant="outline"
+                            onClick={() => setScheduleTarget(workflow)}
+                          >
+                            Schedule
+                          </Button>
+                        </div>
+                      ) : (
+                        <span className="text-muted-foreground">—</span>
+                      )}
                     </TableCell>
                   </TableRow>
                 ))

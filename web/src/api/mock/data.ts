@@ -584,7 +584,7 @@ export const initialLogs: DispatchLog[] = [
 
 export const initialHealth: HealthStatus = {
   status: "healthy",
-  database: { connected: true, driver: "mock" },
+  database: "connected",
   scheduler: {
     is_running: true,
     jobs_count: 6,

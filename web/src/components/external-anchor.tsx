@@ -5,9 +5,12 @@ export function ExternalAnchor({
   href,
   children,
 }: {
-  href: string
+  href: string | null | undefined
   children: ReactNode
 }) {
+  if (!href) {
+    return <span>{children}</span>
+  }
   return (
     <a
       href={href}

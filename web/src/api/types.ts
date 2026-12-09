@@ -1,12 +1,12 @@
 export interface Repository {
   id: string
-  github_repository_id: number
+  github_repository_id: number | null
   name: string
   full_name: string
   default_branch: string
   is_active: boolean
   last_synced_at: string | null
-  url: string
+  url: string | null
 }
 
 export interface RepositoryList {
@@ -25,14 +25,15 @@ export interface SyncResult {
 
 export interface Workflow {
   id: string
-  repository: Repository
+  repo_id?: string
+  repository: Repository | null
   github_workflow_id: number
   name: string
   path: string
   state: string
   is_dispatchable: boolean
-  sha: string
-  url: string
+  sha: string | null
+  url: string | null
 }
 
 export interface WorkflowList {
@@ -110,7 +111,7 @@ export interface HealthRateLimiter {
 
 export interface HealthStatus {
   status: string
-  database: unknown
-  scheduler: HealthScheduler
-  rate_limiter: HealthRateLimiter
+  database: string
+  scheduler: HealthScheduler | null
+  rate_limiter: HealthRateLimiter | null
 }

@@ -65,7 +65,9 @@ export function LogDetailsDrawer({
                   className="text-primary hover:underline"
                   to={`/schedules?${new URLSearchParams({
                     "workflow.name[eq]": live.workflow.name,
-                    "workflow.repository.full_name[eq]": live.workflow.repository.full_name,
+                    ...(live.workflow.repository
+                      ? { "workflow.repository.full_name[eq]": live.workflow.repository.full_name }
+                      : {}),
                   }).toString()}`}
                 >
                   {live.workflow.name} · {live.cron_expression}

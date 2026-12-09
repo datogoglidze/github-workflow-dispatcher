@@ -1,5 +1,5 @@
-import { useEffect, useState, useRef, useCallback } from "react"
-import type { Workflow, WorkflowList } from "@/api/types"
+import { useCallback, useEffect, useRef, useState } from "react"
+import type { Workflow } from "@/api/types"
 import { listWorkflows } from "@/api/workflows"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -7,6 +7,25 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { useFetch } from "@/hooks/use-fetch"
 
 const PAGE_SIZE = 15
+
+type WorkflowPage = {
+  workflows: Workflow[]
+  hasMore: boolean
+}
+
+function mergeUniqueWorkflows(lists: Workflow[][]): Workflow[] {
+  const seen = new Set<string>()
+  const merged: Workflow[] = []
+  for (const list of lists) {
+    for (const wf of list) {
+      if (!seen.has(wf.id)) {
+        seen.add(wf.id)
+        merged.push(wf)
+      }
+    }
+  }
+  return merged
+}
 
 export function WorkflowSelect({
   value,
@@ -34,50 +53,66 @@ export function WorkflowSelect({
     setPage(0)
   }, [debounced, open])
 
-  const { data, error, loading } = useFetch(
-    () => {
-      if (!open) return Promise.resolve(null as WorkflowList | null)
-      return listWorkflows({
+  const { data, error, loading } = useFetch<WorkflowPage | null>(
+    async () => {
+      if (!open) return null
+      const baseParams = {
         limit: PAGE_SIZE,
         offset: page * PAGE_SIZE,
         "is_dispatchable[eq]": true,
-        ...(debounced ? { "repository.full_name[ilike]": `%${debounced}%` } : {}),
-      })
+        "state[eq]": "active",
+      }
+      if (!debounced) {
+        const res = await listWorkflows(baseParams)
+        return {
+          workflows: res.workflows,
+          hasMore: (page + 1) * PAGE_SIZE < res.total,
+        }
+      }
+      const pattern = `%${debounced}%`
+      const [byName, byRepo] = await Promise.all([
+        listWorkflows({ ...baseParams, "name[ilike]": pattern }),
+        listWorkflows({ ...baseParams, "repository.full_name[ilike]": pattern }),
+      ])
+      return {
+        workflows: mergeUniqueWorkflows([byName.workflows, byRepo.workflows]),
+        hasMore: (page + 1) * PAGE_SIZE < Math.max(byName.total, byRepo.total),
+      }
     },
     [open, debounced, page],
   )
 
   useEffect(() => {
     if (data?.workflows) {
-      setAccumulated((prev) => {
-        if (page === 0) return data.workflows
-        const next = [...prev]
-        for (const w of data.workflows) {
-          if (!next.some((existing) => existing.id === w.id)) {
-            next.push(w)
-          }
-        }
-        return next
-      })
+      setAccumulated((prev) =>
+        page === 0 ? data.workflows : mergeUniqueWorkflows([prev, data.workflows]),
+      )
     }
   }, [data, page])
 
   const observerRef = useRef<IntersectionObserver | null>(null)
+  useEffect(() => {
+    return () => {
+      observerRef.current?.disconnect()
+    }
+  }, [])
+
   const lastItemRef = useCallback(
     (node: HTMLButtonElement | null) => {
-      if (loading) return
-      if (observerRef.current) observerRef.current.disconnect()
-
-      if (node) {
-        observerRef.current = new IntersectionObserver((entries) => {
-          if (entries[0].isIntersecting && accumulated.length < (data?.total ?? 0)) {
-            setPage((p) => p + 1)
-          }
-        })
-        observerRef.current.observe(node)
+      if (observerRef.current) {
+        observerRef.current.disconnect()
+        observerRef.current = null
       }
+      if (loading || !node || !data?.hasMore) return
+
+      observerRef.current = new IntersectionObserver((entries) => {
+        if (entries[0]?.isIntersecting) {
+          setPage((p) => p + 1)
+        }
+      })
+      observerRef.current.observe(node)
     },
-    [loading, accumulated.length, data?.total],
+    [loading, data?.hasMore],
   )
 
   return (
@@ -92,7 +127,7 @@ export function WorkflowSelect({
         >
           {value ? (
             <span className="truncate">
-              {value.repository.full_name}
+              {value.repository?.full_name ?? "Unknown repository"}
               <span className="text-muted-foreground"> / {value.name}</span>
             </span>
           ) : (
@@ -104,19 +139,19 @@ export function WorkflowSelect({
         <Input
           value={query}
           onChange={(event) => setQuery(event.target.value)}
-          placeholder="Search repository"
-          className="h-8 text-xs mb-2"
-          aria-label="Search repositories"
+          placeholder="Search workflow or repository"
+          className="mb-2 h-8 text-xs"
+          aria-label="Search workflows or repositories"
           autoFocus
         />
-        {error ? <p className="text-xs text-destructive mb-2 px-1">{error.message}</p> : null}
-        
+        {error ? <p className="mb-2 px-1 text-xs text-destructive">{error.message}</p> : null}
+
         <div
           className="max-h-64 space-y-1 overflow-y-auto overscroll-contain px-1"
           onWheel={(event) => event.stopPropagation()}
         >
           {accumulated.length === 0 && !loading && !error ? (
-            <p className="text-xs text-muted-foreground py-2 text-center">No workflows found</p>
+            <p className="py-2 text-center text-xs text-muted-foreground">No workflows found</p>
           ) : (
             accumulated.map((workflow, index) => {
               const isLast = index === accumulated.length - 1
@@ -131,7 +166,9 @@ export function WorkflowSelect({
                     setOpen(false)
                   }}
                 >
-                  <span className="text-xs text-muted-foreground">{workflow.repository.full_name}</span>
+                  <span className="text-xs text-muted-foreground">
+                    {workflow.repository?.full_name ?? "Unknown repository"}
+                  </span>
                   <span className="text-sm">{workflow.name}</span>
                   <span className="font-mono text-xs text-muted-foreground">{workflow.path}</span>
                 </button>

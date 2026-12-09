@@ -243,20 +243,22 @@ export async function handleMockRequest<T>(path: string, init?: RequestInit): Pr
       schedule_id: null,
       schedule: null,
       target: {
-        repository_full_name: wf.repository.full_name,
-        repository_url: wf.repository.url,
+        repository_full_name: wf.repository?.full_name ?? "",
+        repository_url: wf.repository?.url ?? null,
         workflow_name: wf.name,
         workflow_path: wf.path,
         workflow_url: wf.url,
         github_workflow_id: wf.github_workflow_id,
         cron_expression: null,
-        ref: bodyData.ref || wf.repository.default_branch,
+        ref: bodyData.ref || wf.repository?.default_branch || "main",
         resolved_ref: wf.sha,
         inputs: bodyData.inputs || null,
       },
       triggered_at: new Date().toISOString(),
       status_code: 204,
-      run_url: `https://github.com/${wf.repository.full_name}/actions/runs/${runNumber}`,
+      run_url: wf.repository
+        ? `https://github.com/${wf.repository.full_name}/actions/runs/${runNumber}`
+        : null,
       response_payload: { status: "dispatched", mock: true },
       error_message: null,
     }
@@ -353,20 +355,22 @@ export async function handleMockRequest<T>(path: string, init?: RequestInit): Pr
       schedule_id: sched.id,
       schedule: sched,
       target: {
-        repository_full_name: sched.workflow.repository.full_name,
-        repository_url: sched.workflow.repository.url,
+        repository_full_name: sched.workflow.repository?.full_name ?? "",
+        repository_url: sched.workflow.repository?.url ?? null,
         workflow_name: sched.workflow.name,
         workflow_path: sched.workflow.path,
         workflow_url: sched.workflow.url,
         github_workflow_id: sched.workflow.github_workflow_id,
         cron_expression: sched.cron_expression,
-        ref: sched.ref || sched.workflow.repository.default_branch,
+        ref: sched.ref || sched.workflow.repository?.default_branch || "main",
         resolved_ref: sched.workflow.sha,
         inputs: sched.inputs || null,
       },
       triggered_at: now,
       status_code: 204,
-      run_url: `https://github.com/${sched.workflow.repository.full_name}/actions/runs/${runNumber}`,
+      run_url: sched.workflow.repository
+        ? `https://github.com/${sched.workflow.repository.full_name}/actions/runs/${runNumber}`
+        : null,
       response_payload: { status: "dispatched", mock: true },
       error_message: null,
     }
