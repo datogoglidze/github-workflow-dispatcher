@@ -14,7 +14,7 @@ class Settings(BaseSettings):
     }
 
     log_level: str = "INFO"
-    frontend_origins: str = "*"
+    frontend_origins: str = "http://localhost:3000,http://localhost:8002"
     database_url: str = "sqlite:///./github_workflow_dispatcher.sqlite"
     database_migrate: bool = True
 
