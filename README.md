@@ -2,6 +2,8 @@
 
 A GitHub Actions workflow scheduler and on-demand dispatcher. The system synchronizes repositories and `workflow_dispatch` workflows from a target GitHub organization, evaluates schedules in UTC using APScheduler, and records every dispatch in an audit log with links to the corresponding GitHub Actions run. It includes a FastAPI backend and a React/TypeScript web interface.
 
+- **Live Demo (mock data / `FAKE=true` mode):** <https://github-workflow-dispatcher.vercel.app/>
+
 > **Note:** This project was originally built in 2 days for the **IBM Bob 2.0 Hackathon**. Session artifacts in `bob_sessions/` and `.bobignore` are kept intentionally as part of that submission.
 
 ## Table of Contents
@@ -238,6 +240,14 @@ npm run dev
 ```
 
 The frontend server starts on <http://localhost:3000>.
+
+To run the frontend locally with standalone mock data (no backend or GitHub App required), set `FAKE=true` in `web/.env` or run:
+
+```bash
+cd web
+npm ci
+FAKE=true npm run dev
+```
 
 ## Development and Testing
 

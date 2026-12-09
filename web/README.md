@@ -1,32 +1,28 @@
-# React + TypeScript + Vite
+# github-workflow-dispatcher Web UI
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+React 19, TypeScript, Vite, and Tailwind CSS frontend for `github-workflow-dispatcher`.
 
-Currently, two official plugins are available:
+- **Live Demo (mock data):** <https://github-workflow-dispatcher.vercel.app/>
+- **Full setup, backend, Docker, and deployment guide:** see the root [README.md](../README.md).
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Local Development
 
-## React Compiler
+Prerequisites: Node.js 24+ and npm.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `oxlint-tsgolint` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```bash
+cp .env.example .env
+npm ci
+npm run dev
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+Starts on <http://localhost:3000>. To run without a backend using built-in mock data, set `FAKE=true` in `.env` (or run `FAKE=true npm run dev`).
+
+## Commands
+
+| Command | Action |
+|---|---|
+| `npm run dev` | Start Vite dev server on port 3000 |
+| `npm run build` | Type-check (`tsc -b`) and build production assets into `dist/` |
+| `npm run lint` | Lint with `oxlint` |
+| `npm test` | Run unit tests with `vitest` |
+| `npm run preview` | Preview the production build locally |
