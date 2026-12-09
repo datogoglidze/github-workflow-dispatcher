@@ -30,6 +30,7 @@ def create_api(
     dispatcher_service: Any | None = None,
     scheduler_service: Any | None = None,
     rate_limiter: Any | None = None,
+    github_client: Any | None = None,
 ) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
@@ -49,6 +50,7 @@ def create_api(
         app.state.dispatcher_service = dispatcher_service
         app.state.scheduler_service = scheduler_service
         app.state.rate_limiter = rate_limiter
+        app.state.github_client = github_client
 
         if scheduler_service is not None:
             scheduler_service.start()
@@ -58,12 +60,15 @@ def create_api(
                 async for _ in hook():
                     pass
 
-        yield
-
-        if scheduler_service is not None:
-            scheduler_service.shutdown()
-        _logger.info("Stopped github-workflow-dispatcher API")
-        database.dispose()
+        try:
+            yield
+        finally:
+            if scheduler_service is not None:
+                scheduler_service.shutdown()
+            if github_client is not None:
+                await github_client.aclose()
+            _logger.info("Stopped github-workflow-dispatcher API")
+            database.dispose()
 
     app = FastAPI(
         title="GitHub Workflow Dispatcher & Scheduler",
