@@ -37,7 +37,7 @@ def create_api(
     github_client: GitHubClient | None = None,
 ) -> FastAPI:
     @asynccontextmanager
-    async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
+    async def lifespan(_app: FastAPI) -> AsyncGenerator[None]:
         _logger.info("Starting github-workflow-dispatcher API")
 
         # Database initialisation
@@ -48,13 +48,6 @@ def create_api(
             from app.infra.alembic import migrate_database
 
             migrate_database(database.database_url, enabled=database_migrate)
-
-        app.state.database = database
-        app.state.sync_service = sync_service
-        app.state.dispatcher_service = dispatcher_service
-        app.state.scheduler_service = scheduler_service
-        app.state.rate_limiter = rate_limiter
-        app.state.github_client = github_client
 
         if scheduler_service is not None:
             scheduler_service.start()
@@ -80,6 +73,13 @@ def create_api(
         swagger_ui_parameters={"docExpansion": "none"},
         lifespan=lifespan,
     )
+
+    app.state.database = database
+    app.state.sync_service = sync_service
+    app.state.dispatcher_service = dispatcher_service
+    app.state.scheduler_service = scheduler_service
+    app.state.rate_limiter = rate_limiter
+    app.state.github_client = github_client
 
     # CORS — allow_credentials only when wildcard is NOT present
     allow_credentials = "*" not in cors_origins

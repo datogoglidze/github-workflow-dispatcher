@@ -26,6 +26,6 @@ class HealthResponse(BaseModel):
     """Health check response schema."""
 
     status: str
-    database: str = "connected"
+    database: str
     scheduler: SchedulerStatus | None = None
     rate_limiter: RateLimiterStatus | None = None
