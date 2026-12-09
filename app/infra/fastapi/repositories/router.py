@@ -4,12 +4,16 @@ from typing import Annotated
 
 from fastapi import APIRouter, Query, Request
 
-from app.infra.fastapi.dependencies import RepositoriesServiceDependency
+from app.infra.fastapi.dependencies import (
+    RepositoriesServiceDependency,
+    SyncServiceDependency,
+)
 from app.infra.fastapi.query import parse_query_filters
 from app.infra.fastapi.repositories.mappers import map_repository
 from app.infra.fastapi.repositories.schemas import (
     RepositoriesResponse,
     RepositoryEnvelope,
+    SyncResponse,
 )
 from app.infra.fastapi.response import ResourceFound, Response
 
@@ -37,6 +41,18 @@ async def list_repositories(
         total=total,
         limit=limit,
         offset=offset,
+    )
+
+
+@router.post("/sync", response_model=Response[SyncResponse])
+async def sync_repositories(
+    sync_service: SyncServiceDependency,
+) -> ResourceFound:
+    result = await sync_service.sync_all()
+    return ResourceFound(
+        repositories_synced=result.repositories_synced,
+        workflows_synced=result.workflows_synced,
+        workflows_marked_deleted=result.workflows_marked_deleted,
     )
 
 

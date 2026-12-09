@@ -32,12 +32,6 @@ class WorkflowEnvelope(BaseModel):
     workflow: WorkflowResponse
 
 
-class SyncResponse(BaseModel):
-    repositories_synced: int
-    workflows_synced: int
-    workflows_marked_deleted: int
-
-
 class TriggerWorkflowRequest(BaseModel):
     ref: str | None = None
     inputs: dict[str, Any] | None = None

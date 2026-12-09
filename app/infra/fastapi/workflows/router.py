@@ -9,7 +9,6 @@ from app.core.errors import DoesNotExistError
 from app.infra.fastapi.dependencies import (
     DispatcherServiceDependency,
     RepositoriesServiceDependency,
-    SyncServiceDependency,
     WorkflowsServiceDependency,
 )
 from app.infra.fastapi.logs.mappers import map_dispatch_log
@@ -18,7 +17,6 @@ from app.infra.fastapi.query import parse_query_filters
 from app.infra.fastapi.repositories.mappers import map_repository
 from app.infra.fastapi.response import ResourceFound, Response
 from app.infra.fastapi.workflows.schemas import (
-    SyncResponse,
     TriggerWorkflowRequest,
     WorkflowEnvelope,
     WorkflowResponse,
@@ -26,18 +24,6 @@ from app.infra.fastapi.workflows.schemas import (
 )
 
 router = APIRouter(tags=["workflows"])
-
-
-@router.post("/repositories/sync", response_model=Response[SyncResponse])
-async def sync_repositories(
-    sync_service: SyncServiceDependency,
-) -> ResourceFound:
-    result = await sync_service.sync_all()
-    return ResourceFound(
-        repositories_synced=result.repositories_synced,
-        workflows_synced=result.workflows_synced,
-        workflows_marked_deleted=result.workflows_marked_deleted,
-    )
 
 
 def _build_workflow_response(
