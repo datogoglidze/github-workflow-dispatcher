@@ -39,6 +39,7 @@ export function LogDetailsDrawer({
 }) {
   const target = log?.target ?? null
   const live = log?.schedule ?? null
+  const isManualRun = target != null && target.cron_expression == null
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -69,10 +70,10 @@ export function LogDetailsDrawer({
                 >
                   {live.workflow.name} · {live.cron_expression}
                 </Link>
-              ) : log.schedule_id ? (
-                <p>Deleted</p>
-              ) : (
+              ) : isManualRun ? (
                 <p>None (manual run)</p>
+              ) : (
+                <p>Deleted</p>
               )}
             </div>
             <div className="flex flex-wrap items-center gap-2">
