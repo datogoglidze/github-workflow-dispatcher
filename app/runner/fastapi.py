@@ -1,13 +1,16 @@
 from __future__ import annotations
 
-from typing import Any
-
 import uvicorn
 from fastapi import FastAPI
 from fastapi.routing import APIRouter
 
+from app.core.dispatcher.limiter import TokenBucketRateLimiter
+from app.core.dispatcher.service import DispatcherService
+from app.core.sync.service import SyncService
 from app.infra.fastapi.app import create_api
+from app.infra.scheduler.service import SchedulerService
 from app.infra.sqlite.database import Sqlite
+from app.plugins.github.client import GitHubClient
 from app.runner.settings import Settings
 
 
@@ -18,11 +21,11 @@ class SchedulerApi:
         self,
         settings: Settings,
         database: Sqlite,
-        sync_service: Any = None,
-        dispatcher_service: Any = None,
-        scheduler_service: Any = None,
-        rate_limiter: Any = None,
-        github_client: Any = None,
+        sync_service: SyncService | None = None,
+        dispatcher_service: DispatcherService | None = None,
+        scheduler_service: SchedulerService | None = None,
+        rate_limiter: TokenBucketRateLimiter | None = None,
+        github_client: GitHubClient | None = None,
     ) -> None:
         self._settings = settings
         self._database = database

@@ -10,7 +10,10 @@ from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.cron import CronTrigger
 from apscheduler.triggers.interval import IntervalTrigger
 
+from app.core.dispatcher.service import DispatcherService
 from app.core.schedules.entities import Schedule
+from app.core.sync.service import SyncService
+from app.core.uow import UnitOfWork
 
 _logger = logging.getLogger(__name__)
 
@@ -19,10 +22,10 @@ _logger = logging.getLogger(__name__)
 class SchedulerService:
     """In-memory APScheduler wrapper. Jobs are not persisted by APScheduler itself."""
 
-    uow_factory: Callable[[], Any]
+    uow_factory: Callable[[], UnitOfWork]
     sync_interval_hours: int = 6
-    dispatcher_service: Any = None
-    sync_service: Any = None
+    dispatcher_service: DispatcherService | None = None
+    sync_service: SyncService | None = None
 
     def __post_init__(self) -> None:
         self._scheduler = AsyncIOScheduler(timezone=UTC)

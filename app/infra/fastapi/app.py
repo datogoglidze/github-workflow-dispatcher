@@ -2,9 +2,8 @@ from __future__ import annotations
 
 import logging
 import time
-from collections.abc import AsyncGenerator, Callable
+from collections.abc import AsyncGenerator, Awaitable, Callable
 from contextlib import asynccontextmanager
-from typing import Any
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -12,9 +11,14 @@ from fastapi.routing import APIRouter
 from starlette.requests import Request
 from starlette.responses import Response
 
+from app.core.dispatcher.limiter import TokenBucketRateLimiter
+from app.core.dispatcher.service import DispatcherService
+from app.core.sync.service import SyncService
 from app.infra.fastapi.errors import setup_exception_handlers
+from app.infra.scheduler.service import SchedulerService
 from app.infra.sqlite import Base
 from app.infra.sqlite.database import Sqlite
+from app.plugins.github.client import GitHubClient
 
 _logger = logging.getLogger(__name__)
 
@@ -26,11 +30,11 @@ def create_api(
     database: Sqlite,
     database_migrate: bool = True,
     lifespan_hooks: list[Callable[[], AsyncGenerator[None]]] | None = None,
-    sync_service: Any | None = None,
-    dispatcher_service: Any | None = None,
-    scheduler_service: Any | None = None,
-    rate_limiter: Any | None = None,
-    github_client: Any | None = None,
+    sync_service: SyncService | None = None,
+    dispatcher_service: DispatcherService | None = None,
+    scheduler_service: SchedulerService | None = None,
+    rate_limiter: TokenBucketRateLimiter | None = None,
+    github_client: GitHubClient | None = None,
 ) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
@@ -90,7 +94,7 @@ def create_api(
     # HTTP request logging middleware
     @app.middleware("http")
     async def log_requests(
-        request: Request, call_next: Callable[[Request], Any]
+        request: Request, call_next: Callable[[Request], Awaitable[Response]]
     ) -> Response:
         start = time.perf_counter()
         try:

@@ -14,6 +14,9 @@ import httpx
 import jwt
 
 from app.core.dispatcher.limiter import TokenBucketRateLimiter
+from app.core.dispatcher.ports import (
+    WorkflowDispatchResult as WorkflowDispatchResult,
+)
 from app.core.errors import GitHubApiError, GitHubNotConfiguredError
 
 _logger = logging.getLogger(__name__)
@@ -32,13 +35,6 @@ _DEFAULT_RETRY_AFTER = 60.0
 class _TokenCache:
     token: str
     expires_at: float  # monotonic
-
-
-@dataclass
-class WorkflowDispatchResult:
-    status_code: int
-    body: str
-    run_url: str | None = None
 
 
 def _stringify_inputs(inputs: dict[str, Any] | None) -> dict[str, str]:

@@ -7,6 +7,7 @@ from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from typing import Any
 
+from app.core.dispatcher.ports import WorkflowDispatcher
 from app.core.errors import DoesNotExistError, WorkflowNotDispatchableError
 from app.core.logs.entities import DispatchLog, DispatchTarget
 from app.core.repositories.entities import Repository
@@ -14,7 +15,6 @@ from app.core.schedules.cron import CronExpressions
 from app.core.schedules.entities import Schedule
 from app.core.uow import UnitOfWork
 from app.core.workflows.entities import Workflow
-from app.plugins.github.client import GitHubClient
 
 _ACCEPTED = "Workflow dispatch accepted by GitHub"
 _REMOVED = (
@@ -29,7 +29,7 @@ _NOT_DISPATCHABLE = (
 @dataclass
 class DispatcherService:
     uow_factory: Callable[[], UnitOfWork]
-    github_client: GitHubClient
+    github_client: WorkflowDispatcher
     cron: CronExpressions
     jitter_min_seconds: float = 1.0
     jitter_max_seconds: float = 15.0
@@ -232,7 +232,7 @@ class DispatcherService:
         if self.on_schedule_disabled is not None:
             self.on_schedule_disabled(schedule_id)
 
-    def _touch_schedule(self, uow: Any, schedule_id: str, now: datetime) -> None:
+    def _touch_schedule(self, uow: UnitOfWork, schedule_id: str, now: datetime) -> None:
         current = uow.schedules.read_one(schedule_id)
         if current is None:
             return
