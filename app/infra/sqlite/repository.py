@@ -2,10 +2,12 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from typing import Any, Generic, TypeVar
 
-from sqlalchemy import Boolean, DateTime, asc, desc, func, inspect, select
+from sqlalchemy import Boolean, DateTime, String, asc, cast, desc, func, inspect, select
 from sqlalchemy.orm import Session
+from sqlalchemy.types import TypeDecorator
 
 from app.infra.sqlite import Base
 
@@ -29,6 +31,39 @@ def _is_date_value(value: Any) -> bool:
     if isinstance(value, (list, tuple, set)) and value:
         return all(isinstance(v, str) and bool(_DATE_PATTERN.match(v)) for v in value)
     return False
+
+
+def _parse_iso_datetime(value: Any) -> datetime:
+    if isinstance(value, datetime):
+        return value
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError(f"Invalid datetime value: {value!r}")
+    try:
+        parsed = datetime.fromisoformat(value.strip())
+    except ValueError as exc:
+        raise ValueError(f"Invalid datetime value: {value!r}") from exc
+    if parsed.tzinfo is None:
+        return parsed.replace(tzinfo=UTC)
+    return parsed.astimezone(UTC)
+
+
+def _coerce_datetime_value(op: str, value: Any) -> Any:
+    if value is None:
+        return None
+    if op == "between":
+        parts = value.split(",") if isinstance(value, str) else list(value)
+        if len(parts) != 2:
+            raise ValueError(f"Invalid datetime range value: {value!r}")
+        return [
+            _parse_iso_datetime(part)
+            if isinstance(part, datetime) or (isinstance(part, str) and part.strip())
+            else None
+            for part in parts
+        ]
+    if op == "in":
+        vals = value if isinstance(value, list) else [value]
+        return [_parse_iso_datetime(v) for v in vals]
+    return _parse_iso_datetime(value)
 
 
 @dataclass
@@ -109,7 +144,8 @@ class BaseSqliteRepository(Generic[ModelT, EntityT]):  # noqa: UP046
                 field, op = key, "eq"
 
             column, join_models = self._resolve_column(field)
-            stmt = self._join_related(stmt, join_models, joins)
+            if op != "has":
+                stmt = self._join_related(stmt, join_models, joins)
 
             value = self._coerce_value(column, value)
 
@@ -118,16 +154,19 @@ class BaseSqliteRepository(Generic[ModelT, EntityT]):  # noqa: UP046
             except Exception:
                 col_type = getattr(column, "type", None)
 
-            from sqlalchemy.types import TypeDecorator
-
             real_type = (
                 col_type.impl if isinstance(col_type, TypeDecorator) else col_type
             )
 
-            if isinstance(real_type, DateTime) and _is_date_value(value):
-                from sqlalchemy import String, cast
-
-                column = cast(func.date(column), String)
+            if isinstance(real_type, DateTime):
+                if _is_date_value(value):
+                    column = cast(func.date(column), String)
+                elif op == "ilike":
+                    raise ValueError(
+                        "Operator 'ilike' is not supported for datetime fields"
+                    )
+                else:
+                    value = _coerce_datetime_value(op, value)
 
             if op == "eq":
                 stmt = stmt.where(column == value)
@@ -152,12 +191,14 @@ class BaseSqliteRepository(Generic[ModelT, EntityT]):  # noqa: UP046
                     elif vals[1]:
                         stmt = stmt.where(column <= vals[1])
             elif op == "has":
-                # dot-path relationship filter via .has()
-                rel_attr = getattr(self.model, field.split(".")[0])
-                rel_col_name = field.split(".")[1]
-                related_model = rel_attr.property.mapper.class_
-                rel_column = getattr(related_model, rel_col_name)
-                stmt = stmt.where(rel_attr.has(rel_column == value))
+                parts = field.split(".")
+                if len(parts) != 2:
+                    raise ValueError(
+                        f"Operator 'has' requires a 'relationship.field' path, "
+                        f"got '{field}'"
+                    )
+                rel_attr = getattr(self.model, parts[0])
+                stmt = stmt.where(rel_attr.has(column == value))
             else:
                 raise ValueError(f"Unknown filter operator: '{op}'")
         return stmt
